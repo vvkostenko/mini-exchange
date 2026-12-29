@@ -7,12 +7,14 @@ import (
 )
 
 type Engine struct {
-	books map[domain.InstrumentId]*OrderBook
+	books          map[domain.InstrumentId]*OrderBook
+	activeOrderIDs map[uuid.UUID]struct{}
 }
 
 func NewEngine() *Engine {
 	return &Engine{
-		books: make(map[domain.InstrumentId]*OrderBook),
+		books:          make(map[domain.InstrumentId]*OrderBook),
+		activeOrderIDs: make(map[uuid.UUID]struct{}),
 	}
 }
 
@@ -27,23 +29,32 @@ func (e *Engine) Submit(
 		return SubmitResult{}, ErrInvalidOrder
 	}
 
+	if _, exists := e.activeOrderIDs[order.Id]; exists {
+		return SubmitResult{}, ErrDuplicateOrder
+	}
+
 	book := e.getBook(order.InstrumentId)
 	bookOrder := newBookOrder(order)
 
 	var result SubmitResult
+	var err error
 	switch order.Side {
 	case domain.Buy:
-		result, _ = e.matchBuy(book, bookOrder)
+		result, err = e.matchBuy(book, bookOrder)
 	case domain.Sell:
-		result, _ = e.matchSell(book, bookOrder)
+		result, err = e.matchSell(book, bookOrder)
 	default:
 		return SubmitResult{}, ErrInvalidOrder
+	}
+	if err != nil {
+		return result, err
 	}
 
 	if result.RemainingQty > 0 {
 		if err := book.Add(bookOrder); err != nil {
 			return SubmitResult{}, err
 		}
+		e.activeOrderIDs[order.Id] = struct{}{}
 	}
 
 	return result, nil
@@ -83,7 +94,8 @@ func (e *Engine) matchBuy(
 
 		trade, err := e.executeTrade(book, taker, maker)
 		if err != nil {
-			return SubmitResult{}, err
+			result.RemainingQty = taker.remainingQty
+			return result, err
 		}
 
 		result.Trades = append(result.Trades, trade)
@@ -111,7 +123,8 @@ func (e *Engine) matchSell(
 
 		trade, err := e.executeTrade(book, taker, maker)
 		if err != nil {
-			return SubmitResult{}, err
+			result.RemainingQty = taker.remainingQty
+			return result, err
 		}
 
 		result.Trades = append(result.Trades, trade)
@@ -133,6 +146,8 @@ func (e *Engine) executeTrade(
 		if !book.Remove(maker.order.Id) {
 			return domain.Trade{}, ErrOrderNotFound
 		}
+
+		delete(e.activeOrderIDs, maker.order.Id)
 	} else {
 		maker.remainingQty -= quantity
 	}

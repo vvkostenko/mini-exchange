@@ -361,3 +361,58 @@ func TestInvalidOrders(t *testing.T) {
 		})
 	}
 }
+
+func TestDuplicateActiveOrderIDIsRejectedBeforeMatching(t *testing.T) {
+	engine := matching.NewEngine()
+	instrumentID := domain.InstrumentId("test")
+
+	maker := domain.NewOrder(
+		instrumentID, domain.Sell, 500, 2)
+	submitOrder(t, engine, maker)
+
+	duplicate := maker
+	duplicate.Side = domain.Buy
+	duplicate.Quantity = 1
+
+	result, err := engine.Submit(duplicate)
+	if err != matching.ErrDuplicateOrder {
+		t.Fatalf("Submit() error = %v, want %v",
+			err, matching.ErrDuplicateOrder)
+	}
+	if len(result.Trades) != 0 || result.RemainingQty != 0 {
+		t.Errorf("Submit() result = %+v, want empty result",
+			result)
+	}
+
+	validBuy := domain.NewOrder(
+		instrumentID, domain.Buy, 500, 2)
+	validResult := submitOrder(t, engine, validBuy)
+	requireTrades(t, validResult, expectedTrade{
+		makerID:  maker.Id,
+		takerID:  validBuy.Id,
+		price:    500,
+		quantity: 2,
+	})
+}
+
+func TestDuplicateActiveOrderIDIsRejectedAcrossInstruments(t *testing.T) {
+	engine := matching.NewEngine()
+
+	maker := domain.NewOrder(
+		"instrument-a", domain.Sell, 500, 1)
+	submitOrder(t, engine, maker)
+
+	duplicate := maker
+	duplicate.InstrumentId = "instrument-b"
+	duplicate.Side = domain.Buy
+	result, err := engine.Submit(duplicate)
+
+	if err != matching.ErrDuplicateOrder {
+		t.Fatalf("Submit() error = %v, want %v",
+			err, matching.ErrDuplicateOrder)
+	}
+	if len(result.Trades) != 0 || result.RemainingQty != 0 {
+		t.Errorf("Submit() result = %+v, want empty result",
+			result)
+	}
+}
