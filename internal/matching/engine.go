@@ -60,7 +60,18 @@ func (e *Engine) Submit(
 	return result, nil
 }
 
-func (e *Engine) Cancel() error {
+func (e *Engine) Cancel(
+	instrumentID domain.InstrumentId,
+	orderID uuid.UUID,
+) error {
+	book, exists := e.books[instrumentID]
+
+	if !exists || !book.Remove(orderID) {
+		return ErrOrderNotFound
+	}
+
+	delete(e.activeOrderIDs, orderID)
+
 	return nil
 }
 

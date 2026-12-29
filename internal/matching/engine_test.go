@@ -15,7 +15,11 @@ type expectedTrade struct {
 	quantity int64
 }
 
-func submitOrder(t *testing.T, engine *matching.Engine, order domain.Order) matching.SubmitResult {
+func submitOrder(
+	t *testing.T,
+	engine *matching.Engine,
+	order domain.Order,
+) matching.SubmitResult {
 	t.Helper()
 
 	result, err := engine.Submit(order)
@@ -26,7 +30,9 @@ func submitOrder(t *testing.T, engine *matching.Engine, order domain.Order) matc
 	return result
 }
 
-func requireTrades(t *testing.T, result matching.SubmitResult, want ...expectedTrade) {
+func requireTrades(t *testing.T,
+	result matching.SubmitResult,
+	want ...expectedTrade) {
 	t.Helper()
 
 	if len(result.Trades) != len(want) {
@@ -414,5 +420,67 @@ func TestDuplicateActiveOrderIDIsRejectedAcrossInstruments(t *testing.T) {
 	if len(result.Trades) != 0 || result.RemainingQty != 0 {
 		t.Errorf("Submit() result = %+v, want empty result",
 			result)
+	}
+}
+
+func TestCancelExistingOrder(t *testing.T) {
+	engine := matching.NewEngine()
+
+	instrumentID := domain.InstrumentId("test")
+
+	buy := domain.NewOrder(
+		instrumentID, domain.Buy, 1000, 10)
+
+	sell := domain.NewOrder(
+		instrumentID, domain.Sell, 1000, 10)
+
+	submitOrder(t, engine, buy)
+	err := engine.Cancel(instrumentID, buy.Id)
+	if err != nil {
+		t.Errorf("Cancel() result = '%v', want '%v'",
+			err, nil)
+	}
+
+	result := submitOrder(t, engine, sell)
+	requireTrades(t, result)
+
+	if result.RemainingQty != sell.Quantity {
+		t.Errorf("remaining sell quantity %d, want %d",
+			result.RemainingQty, sell.Quantity)
+	}
+
+}
+
+func TestCancelNonexistentOrder(t *testing.T) {
+	engine := matching.NewEngine()
+	err := engine.Cancel("test", uuid.NewV7())
+
+	if err != matching.ErrOrderNotFound {
+		t.Errorf("Cancel() result = '%v', want '%v'",
+			err, matching.ErrOrderNotFound)
+	}
+}
+
+func TestDoubleCancelOrder(t *testing.T) {
+	engine := matching.NewEngine()
+
+	instrumentID := domain.InstrumentId("test")
+
+	order := domain.NewOrder(
+		instrumentID, domain.Buy, 1000, 10)
+
+	orderID := order.Id
+
+	submitOrder(t, engine, order)
+	err := engine.Cancel(instrumentID, orderID)
+	if err != nil {
+		t.Errorf("Cancel() result = '%v', want '%v'",
+			err, nil)
+	}
+
+	err = engine.Cancel(instrumentID, orderID)
+	if err != matching.ErrOrderNotFound {
+		t.Errorf("Cancel() result = '%v', want '%v'",
+			err, matching.ErrOrderNotFound)
 	}
 }
