@@ -42,6 +42,9 @@ func (b *OrderBook) Add(
 
 	price := order.order.PriceTicks
 	levels := b.levelsFor(order.order.Side)
+	if levels == nil {
+		return fmt.Errorf("invalid order side")
+	}
 	levels[price] = append(levels[price], order)
 	b.ordersById[order.order.Id] = order
 
