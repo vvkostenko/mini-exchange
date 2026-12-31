@@ -1,27 +1,25 @@
 package matching
 
 import (
-	"uuid"
-
 	"github.com/vvkostenko/mini-exchange/internal/domain"
 )
 
 type Engine struct {
 	books          map[domain.InstrumentId]*OrderBook
-	activeOrderIDs map[uuid.UUID]struct{}
+	activeOrderIDs map[domain.OrderID]struct{}
 }
 
 func NewEngine() *Engine {
 	return &Engine{
 		books:          make(map[domain.InstrumentId]*OrderBook),
-		activeOrderIDs: make(map[uuid.UUID]struct{}),
+		activeOrderIDs: make(map[domain.OrderID]struct{}),
 	}
 }
 
 func (e *Engine) Submit(
 	order domain.Order,
 ) (SubmitResult, error) {
-	if order.Id == uuid.Nil() ||
+	if order.Id == domain.NilOrderID() ||
 		order.InstrumentId == "" ||
 		order.PriceTicks < 0 ||
 		order.Quantity <= 0 ||
@@ -62,7 +60,7 @@ func (e *Engine) Submit(
 
 func (e *Engine) Cancel(
 	instrumentID domain.InstrumentId,
-	orderID uuid.UUID,
+	orderID domain.OrderID,
 ) error {
 	book, exists := e.books[instrumentID]
 

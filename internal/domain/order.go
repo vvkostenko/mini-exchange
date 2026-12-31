@@ -9,12 +9,29 @@ const (
 	Sell
 )
 
+type OrderID uuid.UUID
+
+func NewOrderID() OrderID {
+	return OrderID(uuid.NewV7())
+}
+
+func NilOrderID() OrderID {
+	return OrderID(uuid.Nil())
+}
+
 type Order struct {
-	Id           uuid.UUID
+	Id           OrderID
 	InstrumentId InstrumentId
 	Side         Side
 	PriceTicks   int64
 	Quantity     int64
+}
+
+func (o Order) IsValid() bool {
+	return o.Id != NilOrderID() &&
+		o.PriceTicks >= 0 &&
+		o.Quantity > 0 &&
+		(o.Side == Buy || o.Side == Sell)
 }
 
 func NewOrder(
@@ -24,7 +41,7 @@ func NewOrder(
 	quantity int64,
 ) Order {
 	return Order{
-		Id:           uuid.NewV7(),
+		Id:           NewOrderID(),
 		InstrumentId: instrumentId,
 		Side:         side,
 		PriceTicks:   priceTicks,

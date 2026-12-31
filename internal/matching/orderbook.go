@@ -2,7 +2,6 @@ package matching
 
 import (
 	"fmt"
-	"uuid"
 
 	"github.com/vvkostenko/mini-exchange/internal/domain"
 )
@@ -11,14 +10,14 @@ import (
 type OrderBook struct {
 	bids       map[int64][]*bookOrder
 	asks       map[int64][]*bookOrder
-	ordersById map[uuid.UUID]*bookOrder
+	ordersById map[domain.OrderID]*bookOrder
 }
 
 func NewOrderBook() *OrderBook {
 	return &OrderBook{
 		bids:       make(map[int64][]*bookOrder),
 		asks:       make(map[int64][]*bookOrder),
-		ordersById: make(map[uuid.UUID]*bookOrder),
+		ordersById: make(map[domain.OrderID]*bookOrder),
 	}
 }
 
@@ -28,7 +27,7 @@ func (b *OrderBook) Add(
 		return fmt.Errorf("order cannot be nil")
 	}
 
-	if order.order.Id == uuid.Nil() {
+	if order.order.Id == domain.NilOrderID() {
 		return fmt.Errorf("order Id cannot be empty")
 	}
 
@@ -83,7 +82,7 @@ func (b *OrderBook) BestAsk() *bookOrder {
 	return best
 }
 
-func (b *OrderBook) Remove(orderId uuid.UUID) bool {
+func (b *OrderBook) Remove(orderId domain.OrderID) bool {
 	order, exists := b.ordersById[orderId]
 	if !exists {
 		return false

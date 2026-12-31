@@ -2,7 +2,6 @@ package matching
 
 import (
 	"testing"
-	"uuid"
 
 	"github.com/vvkostenko/mini-exchange/internal/domain"
 )
@@ -14,7 +13,7 @@ func createTestOrder(
 ) *bookOrder {
 	return newBookOrder(
 		domain.Order{
-			Id:         uuid.NewV7(),
+			Id:         domain.NewOrderID(),
 			Side:       side,
 			PriceTicks: price,
 			Quantity:   qty,
@@ -124,10 +123,10 @@ func TestAddRejectsInvalidOrders(t *testing.T) {
 	}{
 		{"nil order", nil},
 		{"empty ID", newBookOrder(domain.Order{Side: domain.Buy, PriceTicks: 100, Quantity: 1})},
-		{"invalid side", newBookOrder(domain.Order{Id: uuid.NewV7(), Side: domain.Side(255), PriceTicks: 100, Quantity: 1})},
-		{"zero remaining quantity", &bookOrder{order: domain.Order{Id: uuid.NewV7(), Side: domain.Buy, PriceTicks: 100, Quantity: 1}}},
+		{"invalid side", newBookOrder(domain.Order{Id: domain.NewOrderID(), Side: domain.Side(255), PriceTicks: 100, Quantity: 1})},
+		{"zero remaining quantity", &bookOrder{order: domain.Order{Id: domain.NewOrderID(), Side: domain.Buy, PriceTicks: 100, Quantity: 1}}},
 		{"remaining quantity above original", &bookOrder{
-			order:        domain.Order{Id: uuid.NewV7(), Side: domain.Buy, PriceTicks: 100, Quantity: 1},
+			order:        domain.Order{Id: domain.NewOrderID(), Side: domain.Buy, PriceTicks: 100, Quantity: 1},
 			remainingQty: 2,
 		}},
 	}

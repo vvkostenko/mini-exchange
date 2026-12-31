@@ -2,15 +2,14 @@ package matching_test
 
 import (
 	"testing"
-	"uuid"
 
 	"github.com/vvkostenko/mini-exchange/internal/domain"
 	"github.com/vvkostenko/mini-exchange/internal/matching"
 )
 
 type expectedTrade struct {
-	makerID  uuid.UUID
-	takerID  uuid.UUID
+	makerID  domain.OrderID
+	takerID  domain.OrderID
 	price    int64
 	quantity int64
 }
@@ -331,7 +330,7 @@ func TestInvalidOrders(t *testing.T) {
 		{
 			name: "invalid side",
 			order: domain.Order{
-				Id:           uuid.NewV7(),
+				Id:           domain.NewOrderID(),
 				InstrumentId: "test",
 				Side:         domain.Side(255),
 				PriceTicks:   500,
@@ -453,7 +452,7 @@ func TestCancelExistingOrder(t *testing.T) {
 
 func TestCancelNonexistentOrder(t *testing.T) {
 	engine := matching.NewEngine()
-	err := engine.Cancel("test", uuid.NewV7())
+	err := engine.Cancel("test", domain.NewOrderID())
 
 	if err != matching.ErrOrderNotFound {
 		t.Errorf("Cancel() result = '%v', want '%v'",
